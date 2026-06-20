@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ARIA</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@2/lib/three-vrm.module.min.js"}}</script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#03091a;--gold:#f5c842;--gold2:#d4a017;--glow:rgba(212,160,23,.35);--border:rgba(245,200,66,.2);--w90:rgba(255,255,255,.9);--w70:rgba(255,255,255,.7);--w40:rgba(255,255,255,.4);--w15:rgba(255,255,255,.15);--w08:rgba(255,255,255,.08);--font:'DM Sans',sans-serif;--mono:'DM Mono',monospace;--ease:.2s cubic-bezier(.4,0,.2,1)}
+html,body{height:100%;overflow:hidden;font-family:var(--font);background:var(--bg);color:var(--w90)}
+.bg{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.bg-g{position:absolute;inset:0;background:radial-gradient(ellipse 120% 80% at 50% 0%,rgba(17,34,88,.95),var(--bg) 70%)}
+.aurora{position:absolute;inset:0;background:radial-gradient(ellipse 100% 50% at 50% -10%,rgba(212,160,23,.07),transparent 55%);animation:aur 14s ease-in-out infinite alternate}
+@keyframes aur{from{opacity:.5;transform:scale(1)}to{opacity:1;transform:scale(1.1)}}
+#bgC{position:absolute;inset:0;width:100%;height:100%}
+.app{position:relative;z-index:1;display:flex;flex-direction:column;height:100vh}
+.av-zone{flex-shrink:0;position:relative;display:flex;flex-direction:column;align-items:center}
+.av-zone::before{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 80% 60% at 50% 30%,rgba(212,160,23,.06),transparent 65%);z-index:2}
+#ac{width:100%;height:310px;display:block;cursor:crosshair;position:relative;z-index:1}
+.av-btns{position:absolute;top:7px;right:7px;display:flex;gap:5px;z-index:10}
+.av-btn{background:rgba(3,9,26,.82);border:1px solid var(--border);border-radius:7px;padding:4px 9px;font-size:10px;font-family:var(--font);color:var(--gold);cursor:pointer;transition:all var(--ease);backdrop-filter:blur(10px)}
+.av-btn:hover{background:rgba(212,160,23,.2);color:#fff}
+#vrmFile{display:none}
+.vt-plate{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:7px;background:rgba(3,9,26,.75);border:1px solid var(--border);border-radius:100px;padding:5px 14px 5px 10px;backdrop-filter:blur(12px);z-index:10;pointer-events:none}
+.vt-dot{width:6px;height:6px;border-radius:50%;background:#4ade80;box-shadow:0 0 7px #4ade80;transition:all .35s;flex-shrink:0}
+.vt-dot.talk{background:var(--gold);box-shadow:0 0 12px var(--gold2);animation:gp .38s ease-in-out infinite alternate}
+.vt-dot.think{background:#60a5fa;box-shadow:0 0 10px #3b82f6;animation:bp .5s ease-in-out infinite}
+@keyframes gp{from{transform:scale(1)}to{transform:scale(1.35)}}
+@keyframes bp{0%,100%{opacity:1}50%{opacity:.2}}
+.vt-name{font-size:13px;font-weight:700;color:#fff;letter-spacing:.4px}.vt-name span{color:var(--gold)}
+.vt-stat{font-size:11px;color:var(--w70)}
+.div{height:1px;background:linear-gradient(90deg,transparent,var(--border),transparent);flex-shrink:0;margin:0 14px}
+.msgs{flex:1;overflow-y:auto;padding:10px 14px;display:flex;flex-direction:column;gap:8px;scrollbar-width:thin;scrollbar-color:var(--w15) transparent;min-height:0}
+.msgs::-webkit-scrollbar{width:3px}.msgs::-webkit-scrollbar-thumb{background:var(--w15);border-radius:2px}
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;gap:6px;text-align:center;padding:20px}
+.ei{font-size:22px;opacity:.3}.et{font-size:12px;color:var(--w40);line-height:1.7}
+.msg{display:flex;gap:7px;animation:mIn .25s ease both}.msg.user{flex-direction:row-reverse}
+@keyframes mIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.bub{max-width:88%;padding:9px 13px;font-size:12.5px;line-height:1.68;word-break:break-word;border-radius:14px}
+.msg.user .bub{background:linear-gradient(135deg,rgba(212,160,23,.2),rgba(245,200,66,.1));border:1px solid rgba(212,160,23,.28);color:#fff;border-radius:14px 14px 3px 14px}
+.msg.ai .bub{background:var(--w08);border:1px solid rgba(255,255,255,.06);color:var(--w90);border-radius:14px 14px 14px 3px}
+.msg.ai .bub strong{color:var(--gold)}
+.msg.ai .bub code{font-family:var(--mono);font-size:11px;background:rgba(0,0,0,.35);color:var(--gold);padding:1px 5px;border-radius:3px}
+.msg.ai .bub pre{background:rgba(0,0,0,.4);border:1px solid var(--w15);border-radius:8px;padding:10px;overflow-x:auto;margin:6px 0;font-size:11px}
+.msg.ai .bub ul,.msg.ai .bub ol{padding-left:17px;margin:4px 0}.msg.ai .bub li{margin:3px 0}
+.mav{width:24px;height:24px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0;margin-top:2px}
+.msg.user .mav{background:linear-gradient(135deg,var(--gold2),var(--gold))}
+.msg.ai .mav{background:linear-gradient(135deg,#112258,#162d74);border:1px solid var(--border)}
+.tbub{background:var(--w08);border:1px solid rgba(255,255,255,.06);border-radius:14px 14px 14px 3px;padding:11px 16px;display:flex;gap:4px;align-items:center}
+.td{width:5px;height:5px;border-radius:50%;background:var(--gold);animation:bo 1.4s ease-in-out infinite}
+.td:nth-child(2){animation-delay:.16s}.td:nth-child(3){animation-delay:.32s}
+@keyframes bo{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-4px);opacity:1}}
+.izone{flex-shrink:0;padding:8px 12px 14px;background:rgba(3,9,26,.92);border-top:1px solid var(--w08)}
+.ibar{display:flex;align-items:flex-end;gap:6px;background:var(--w08);border:1px solid var(--w15);border-radius:20px;padding:7px 7px 7px 15px;transition:border-color var(--ease),box-shadow var(--ease)}
+.ibar:focus-within{border-color:rgba(212,160,23,.45);box-shadow:0 0 0 2px rgba(212,160,23,.07)}
+.ci{flex:1;background:none;border:none;outline:none;color:#fff;font-family:var(--font);font-size:13px;line-height:1.5;resize:none;max-height:90px;min-height:22px;scrollbar-width:none}
+.ci::placeholder{color:var(--w40)}
+.ib{width:32px;height:32px;border-radius:50%;border:1px solid var(--w15);background:var(--w08);color:var(--w70);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:14px;transition:all var(--ease);flex-shrink:0}
+.ib:hover{background:var(--w15);color:#fff}
+.ib.on{background:rgba(239,68,68,.2);border-color:rgba(239,68,68,.5);color:#ef4444;animation:vp .9s ease-in-out infinite}
+@keyframes vp{0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.3)}50%{box-shadow:0 0 0 5px rgba(239,68,68,0)}}
+.sb{width:34px;height:34px;border-radius:50%;border:none;background:linear-gradient(135deg,var(--gold2),var(--gold));color:var(--bg);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:14px;transition:all var(--ease);box-shadow:0 2px 10px var(--glow);flex-shrink:0}
+.sb:hover{transform:scale(1.1);box-shadow:0 4px 18px var(--glow)}.sb:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.tbox{position:fixed;bottom:76px;left:50%;transform:translateX(-50%);z-index:99;display:flex;flex-direction:column;gap:4px;align-items:center;pointer-events:none}
+.toast{background:rgba(12,26,66,.95);border:1px solid var(--border);border-radius:10px;padding:6px 14px;font-size:11px;color:#fff;backdrop-filter:blur(16px);animation:tIn .25s ease both;white-space:nowrap}
+.toast.err{border-color:rgba(248,113,113,.5);color:#fca5a5}
+@keyframes tIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+</style>
+</head>
+<body>
+<div class="bg"><div class="bg-g"></div><div class="aurora"></div><canvas id="bgC"></canvas></div>
+<div class="app">
+  <div class="av-zone">
+    <canvas id="ac"></canvas>
+    <div class="av-btns">
+      <label class="av-btn">📦 VRM<input type="file" id="vrmFile" accept=".vrm"></label>
+      <button class="av-btn" id="flipBtn">↔ Flip</button>
+    </div>
+    <div class="vt-plate">
+      <div class="vt-dot" id="sdot"></div>
+      <span class="vt-name">ARIA <span>✦</span></span>
+      <span class="vt-stat" id="sstat">Loading...</span>
+    </div>
+  </div>
+  <div class="div"></div>
+  <div class="msgs" id="msgs">
+    <div class="empty" id="empty"><div class="ei">✦</div><div class="et">Oh? Someone needs me already, senpai~<br>Type below or hit 🎙 — try to keep up.</div></div>
+  </div>
+  <div class="izone">
+    <div class="ibar">
+      <textarea class="ci" id="ci" placeholder="Ask me anything..." rows="1" maxlength="4000"></textarea>
+      <button class="ib" id="micBtn">🎙</button>
+      <button class="sb" id="sendBtn">➤</button>
+    </div>
+  </div>
+</div>
+<div class="tbox" id="tbox"></div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
+
+/* BG */
+const bgC=document.getElementById('bgC'),bgX=bgC.getContext('2d');
+let bW,bH,pts=[];
+function bgR(){bW=bgC.width=innerWidth;bH=bgC.height=innerHeight;pts=Array.from({length:28},()=>({x:Math.random()*bW,y:Math.random()*bH,vx:(Math.random()-.5)*.18,vy:(Math.random()-.5)*.18,r:Math.random()*1.4+.4,a:Math.random()*Math.PI*2}))}
+addEventListener('resize',bgR);bgR();
+(function bgDraw(){bgX.clearRect(0,0,bW,bH);pts.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.a+=.007;if(p.x<0||p.x>bW)p.vx*=-1;if(p.y<0||p.y>bH)p.vy*=-1;bgX.beginPath();bgX.arc(p.x,p.y,p.r,0,Math.PI*2);bgX.fillStyle=`rgba(212,160,23,${.2+.12*Math.sin(p.a)})`;bgX.fill()});requestAnimationFrame(bgDraw)})();
+
+/* THREE */
+const canvas=document.getElementById('ac');
+const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setClearColor(0,0);
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(20,canvas.clientWidth/310,0.01,50);
+function resizeAv(){renderer.setSize(canvas.clientWidth,310,false);camera.aspect=canvas.clientWidth/310;camera.updateProjectionMatrix();}
+addEventListener('resize',resizeAv);resizeAv();
+scene.add(new THREE.AmbientLight(0xffffff,.8));
+const gL=new THREE.PointLight(0xd4a017,4.5,12);gL.position.set(1.5,3,2.5);scene.add(gL);
+const bL=new THREE.PointLight(0x1a2a80,2.5,10);bL.position.set(-2,-1,1.5);scene.add(bL);
+const fL=new THREE.DirectionalLight(0xffffff,1.1);fL.position.set(0,2,4);scene.add(fL);
+const tL=new THREE.DirectionalLight(0xfff0dd,.6);tL.position.set(0,5,0);scene.add(tL);
+
+/* STATE */
+let vrm=null,proceduralHead=null;
+let isTalking=false,isThinking=false,isLoading=false;
+let messages=[],voices=[],isListening=false;
+const clock=new THREE.Clock();
+
+/* GLOBAL CURSOR — WebSocket (system-wide) + fallback */
+let mX=0,mY=0,wsConnected=false;
+document.addEventListener('mousemove',e=>{
+  if(wsConnected)return;
+  mX=(e.clientX/innerWidth*2-1)*.65;
+  mY=-(e.clientY/innerHeight*2-1)*.45;
+});
+(function connectWS(){
+  try{
+    const wsProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const ws=new WebSocket(`${wsProto}//${location.hostname}:3001`);
+    ws.onopen=()=>{wsConnected=true;};
+    ws.onmessage=e=>{const{x,y,sw,sh}=JSON.parse(e.data);mX=(x/sw*2-1)*.7;mY=-(y/sh*2-1)*.5;};
+    ws.onclose=()=>{wsConnected=false;setTimeout(connectWS,3000);};
+    ws.onerror=()=>{wsConnected=false;};
+  }catch(e){wsConnected=false;}
+})();
+
+/* ANIM STATE */
+const A={
+  breathPh:Math.random()*6.28,swayPh:Math.random()*6.28,bobPh:Math.random()*6.28,
+  armPh:Math.random()*6.28,tiltPh:Math.random()*6.28,
+  blinkT:0,blinkInt:2.5+Math.random()*2,blinkPh:0,blinkV:0,doubleBlink:false,
+  eyeT:0,eyeInt:2+Math.random()*2,eyeTX:0,eyeTY:0,eyeCX:0,eyeCY:0,
+  headCX:0,headCY:0,
+  lookAwayT:0,lookAwayInt:5+Math.random()*8,lookAwayX:0,lookAwayY:0,lookAwayActive:false,lookAwayDur:0,
+  nodT:0,
+  lipT:{aa:0,ih:0,ou:0,ee:0,oh:0},lipC:{aa:0,ih:0,ou:0,ee:0,oh:0},
+  speechClose:0,speechShape:'aa',
+  exprState:'idle',exprT:0,exprNext:3+Math.random()*4,
+  happyV:0,thinkV:0,surpriseV:0,relaxV:0,
+};
+
+const POSE={
+  leftUpperArm:{x:-0.2,z:-0.92},rightUpperArm:{x:-0.2,z:0.92},
+  leftLowerArm:{x:0.12,z:-0.03},rightLowerArm:{x:0.12,z:0.03},
+  leftHand:{x:0.05},rightHand:{x:0.05},
+  spine:{x:0.04},chest:{x:-0.02},upperChest:{x:-0.01},
+  neck:{x:0.02},head:{x:-0.04},
+};
+
+function setBone(h,name,rx,ry,rz){
+  let b=h.getNormalizedBoneNode(name);if(!b)b=h.getRawBoneNode(name);if(!b)return;
+  if(rx!==undefined)b.rotation.x=rx;if(ry!==undefined)b.rotation.y=ry;if(rz!==undefined)b.rotation.z=rz;
+}
+
+function applyPose(v,dt){
+  const h=v.humanoid;if(!h)return;
+  const t=clock.elapsedTime;
+  A.breathPh+=dt*.46;A.swayPh+=dt*.34;A.bobPh+=dt*.5;A.armPh+=dt*.32;A.tiltPh+=dt*.19;
+  const br=Math.sin(A.breathPh*Math.PI*2)*.022;
+  const sway=Math.sin(A.swayPh)*.032;
+  const bob=Math.sin(A.bobPh*Math.PI*2)*.011;
+  const armSw=Math.sin(A.armPh)*.028;
+  const tiltZ=Math.sin(A.tiltPh)*.038;
+  vrm.scene.position.y=bob;
+
+  /* BLINK */
+  A.blinkT+=dt;
+  if(A.blinkT>=A.blinkInt&&A.blinkPh===0){A.blinkPh=1;A.blinkT=0;A.blinkInt=2+Math.random()*3;A.doubleBlink=Math.random()<0.2;}
+  if(A.blinkPh===1){A.blinkV=Math.min(1,A.blinkV+dt*18);if(A.blinkV>=1)A.blinkPh=2;}
+  else if(A.blinkPh===2){A.blinkV=Math.max(0,A.blinkV-dt*12);if(A.blinkV<=0){if(A.doubleBlink){A.blinkPh=1;A.doubleBlink=false;A.blinkT=-0.06;}else A.blinkPh=0;}}
+
+  /* EYE SACCADES */
+  A.eyeT+=dt;
+  if(A.eyeT>=A.eyeInt){A.eyeT=0;A.eyeInt=1.4+Math.random()*2.4;A.eyeTX=(Math.random()-.5)*.3;A.eyeTY=(Math.random()-.5)*.18;}
+  A.eyeCX+=(A.eyeTX-A.eyeCX)*6*dt;A.eyeCY+=(A.eyeTY-A.eyeCY)*6*dt;
+
+  /* LOOK-AWAY */
+  A.lookAwayT+=dt;
+  if(A.lookAwayT>=A.lookAwayInt){A.lookAwayT=0;A.lookAwayInt=6+Math.random()*10;if(Math.random()>0.45){A.lookAwayX=(Math.random()-.5)*1.1;A.lookAwayY=(Math.random()-.5)*.5;A.lookAwayActive=true;A.lookAwayDur=1.2+Math.random()*2;}}
+  if(A.lookAwayActive){A.lookAwayDur-=dt;if(A.lookAwayDur<=0)A.lookAwayActive=false;}
+
+  /* HEAD TRACKING */
+  const tX=A.lookAwayActive?A.lookAwayX:mX,tY=A.lookAwayActive?A.lookAwayY:mY;
+  A.headCX+=(tX-A.headCX)*(A.lookAwayActive?2:4.5)*dt;
+  A.headCY+=(tY-A.headCY)*(A.lookAwayActive?2:4.5)*dt;
+
+  /* LIP SYNC — word-timed */
+  const wordOpen=A.speechClose>t;
+  if(isTalking){
+    const baseOsc=Math.abs(Math.sin(t*9.5))*.35;
+    if(wordOpen){
+      A.lipT[A.speechShape]=Math.max(A.lipT[A.speechShape],0.55+Math.abs(Math.sin(t*14))*.2);
+      A.lipT.aa=Math.max(A.lipT.aa,baseOsc);
+    }else{
+      A.lipT.aa=Math.max(A.lipT.aa,baseOsc*.35);
+    }
+  }
+  Object.keys(A.lipC).forEach(k=>{
+    if(A.lipT[k]>0)A.lipT[k]=Math.max(0,A.lipT[k]-dt*(isTalking?4:14));
+    A.lipC[k]+=(A.lipT[k]-A.lipC[k])*(isTalking?16:24)*dt;
+  });
+
+  /* EXPRESSION STATE MACHINE */
+  A.exprT+=dt;
+  if(!isTalking&&!isThinking&&A.exprT>=A.exprNext){
+    A.exprT=0;A.exprNext=3+Math.random()*5;
+    const r=Math.random();
+    if(r<0.48)A.exprState='happy';
+    else if(r<0.65)A.exprState='relaxed';
+    else if(r<0.78)A.exprState='surprised';
+    else A.exprState='idle';
+  }
+  if(isThinking)A.exprState='thinking';
+  if(isTalking)A.exprState='talking';
+  const spd=2.5*dt;
+  A.happyV+=(( A.exprState==='happy'?0.82:A.exprState==='talking'?0.2:0)-A.happyV)*spd;
+  A.relaxV+=(( A.exprState==='relaxed'?0.7:A.exprState==='happy'?0.25:0)-A.relaxV)*spd;
+  A.surpriseV+=(( A.exprState==='surprised'?0.85:0)-A.surpriseV)*spd;
+  A.thinkV+=(( A.exprState==='thinking'?0.55:0)-A.thinkV)*spd;
+  A.nodT=Math.max(0,A.nodT-dt*2.2);
+  const nod=Math.sin(A.nodT*Math.PI)*.055;
+
+  /* APPLY BONES */
+  setBone(h,'hips',0.01,sway*.4,0);
+  setBone(h,'spine',POSE.spine.x+br,sway*.6,0);
+  setBone(h,'chest',POSE.chest.x-br*.5,sway*.3,0);
+  setBone(h,'upperChest',POSE.upperChest.x,sway*.15,0);
+  setBone(h,'leftUpperArm',POSE.leftUpperArm.x,0,POSE.leftUpperArm.z-armSw);
+  setBone(h,'rightUpperArm',POSE.rightUpperArm.x,0,POSE.rightUpperArm.z+armSw);
+  setBone(h,'leftLowerArm',POSE.leftLowerArm.x,0,POSE.leftLowerArm.z);
+  setBone(h,'rightLowerArm',POSE.rightLowerArm.x,0,POSE.rightLowerArm.z);
+  setBone(h,'leftHand',POSE.leftHand.x,0,0);
+  setBone(h,'rightHand',POSE.rightHand.x,0,0);
+  const hM=Math.sin(t*.44)*.013+Math.sin(t*1.1)*.005;
+  setBone(h,'neck',POSE.neck.x+A.headCY*.16,A.headCX*.22,tiltZ*.4);
+  setBone(h,'head',POSE.head.x+A.headCY*.32+hM+nod,A.headCX*.58,tiltZ);
+
+  /* EXPRESSIONS */
+  const em=v.expressionManager;
+  if(em){
+    const sv=(n,val)=>{try{em.setValue(n,Math.max(0,Math.min(1,val)));}catch{}};
+    sv('blinkLeft',A.blinkV);sv('blinkRight',A.blinkV);sv('blink',A.blinkV);
+    sv('aa',A.lipC.aa);sv('ih',A.lipC.ih);sv('ou',A.lipC.ou);sv('ee',A.lipC.ee);sv('oh',A.lipC.oh);
+    sv('A',A.lipC.aa);sv('I',A.lipC.ih);sv('U',A.lipC.ou);sv('E',A.lipC.ee);sv('O',A.lipC.oh);
+    sv('happy',A.happyV);sv('joy',A.happyV);
+    sv('relaxed',A.relaxV);sv('fun',A.relaxV*.7);
+    sv('surprised',A.surpriseV);
+    if(A.surpriseV>0.1)sv('aa',Math.max(A.lipC.aa,A.surpriseV*.3));
+    sv('angry',A.thinkV*.1);
+    const ex=A.headCX*.75+A.eyeCX*1.1,ey=A.headCY*.55+A.eyeCY;
+    sv('lookLeft',Math.max(0,-ex)*1.7);sv('lookRight',Math.max(0,ex)*1.7);
+    sv('lookUp',Math.max(0,ey)*1.1);sv('lookDown',Math.max(0,-ey)*1.1);
+  }
+}
+
+/* VRM LOADER */
+const loader=new GLTFLoader();
+loader.register(p=>new VRMLoaderPlugin(p));
+async function loadVRM(url){
+  try{
+    const gltf=await loader.loadAsync(url);
+    const v=gltf.userData.vrm;if(!v)throw new Error('Not a VRM');
+    VRMUtils.removeUnnecessaryJoints(gltf.scene);
+    try{VRMUtils.removeUnnecessaryVertices(gltf.scene);}catch{}
+    v.scene.rotation.y=0;
+    if(v.constraintManager){try{if(v.constraintManager._constraints)v.constraintManager._constraints.clear();}catch{}}
+    autoFrame(v);return v;
+  }catch(e){console.error('[ARIA] VRM:',e.message);return null;}
+}
+function autoFrame(v){
+  const box=new THREE.Box3().setFromObject(v.scene);
+  const sz=box.getSize(new THREE.Vector3());
+  const fTop=box.max.y+0.05,fBot=box.max.y-sz.y*.24,fCtr=(fTop+fBot)/2,fH=fTop-fBot;
+  const dist=(fH*.5)/Math.tan(camera.fov*.5*Math.PI/180)*1.12;
+  camera.position.set(0,fCtr,dist);camera.lookAt(0,fCtr,0);
+}
+
+(async()=>{
+  setStatus('think');
+  const v=await loadVRM('/avatar.vrm');
+  if(v){vrm=v;scene.add(vrm.scene);toast('Avatar ready ✦');}
+  else{buildProcedural();toast('Built-in avatar');}
+  setStatus('idle');
+})();
+
+document.getElementById('flipBtn').addEventListener('click',()=>{if(vrm){vrm.scene.rotation.y=vrm.scene.rotation.y===0?Math.PI:0;toast('Flipped ↔');}});
+document.getElementById('vrmFile').addEventListener('change',async e=>{
+  const f=e.target.files[0];if(!f)return;
+  toast('Loading VRM...');setStatus('think');
+  const v=await loadVRM(URL.createObjectURL(f));
+  if(v){if(vrm)scene.remove(vrm.scene);if(proceduralHead){scene.remove(proceduralHead);proceduralHead=null;}vrm=v;scene.add(vrm.scene);toast('VRM loaded ✦');}
+  else toast('Could not load VRM','err');
+  setStatus('idle');
+});
+
+/* PROCEDURAL FALLBACK */
+function buildProcedural(){
+  const g=new THREE.Group(),fM=new THREE.MeshStandardMaterial({color:0xfde8cc,roughness:.6}),hM=new THREE.MeshStandardMaterial({color:0x1a0a3e,roughness:.4,metalness:.1});
+  const hGeo=new THREE.SphereGeometry(.85,64,64);hGeo.scale(1,1.08,.88);g.add(new THREE.Mesh(hGeo,fM));
+  const cap=new THREE.SphereGeometry(.88,32,32,0,Math.PI*2,0,Math.PI*.52);cap.scale(1,1.12,.9);const cM=new THREE.Mesh(cap,hM);cM.position.y=.1;g.add(cM);
+  const bang=new THREE.SphereGeometry(.48,16,16);bang.scale(2,.44,.65);const bM=new THREE.Mesh(bang,hM);bM.position.set(0,.7,.4);g.add(bM);
+  [-1,1].forEach(s=>{const sl=new THREE.CylinderGeometry(.07,.18,.9,16);const slm=new THREE.Mesh(sl,hM);slm.position.set(s*.88,-.28,.1);slm.rotation.z=s*.18;g.add(slm);});
+  g.userData.eyes=[];
+  [-0.27,0.27].forEach((x,i)=>{
+    const eg=new THREE.Group(),sc=new THREE.Mesh(new THREE.SphereGeometry(.13,32,32),new THREE.MeshStandardMaterial({color:0xffffff,roughness:.1}));sc.scale.set(1,1.28,.5);eg.add(sc);
+    const ec=i?0x6a5acd:0x4a90e2,ir=new THREE.Mesh(new THREE.SphereGeometry(.095,32,32),new THREE.MeshStandardMaterial({color:ec,emissive:ec,emissiveIntensity:.4,roughness:.1}));ir.scale.set(1,1.2,.6);ir.position.z=.04;eg.add(ir);
+    const pu=new THREE.Mesh(new THREE.SphereGeometry(.05,16,16),new THREE.MeshStandardMaterial({color:0}));pu.position.z=.08;eg.add(pu);
+    const hl=new THREE.Mesh(new THREE.SphereGeometry(.022,8,8),new THREE.MeshBasicMaterial({color:0xffffff}));hl.position.set(.035,.035,.11);eg.add(hl);
+    eg.position.set(x,.18,.72);g.add(eg);g.userData.eyes.push(eg);
+  });
+  [-0.49,0.49].forEach(x=>{const b=new THREE.Mesh(new THREE.SphereGeometry(.16,16,16),new THREE.MeshBasicMaterial({color:0xffaaaa,transparent:true,opacity:.22}));b.scale.set(1,.48,.28);b.position.set(x,.04,.72);g.add(b);});
+  const mg=new THREE.Group(),lp=new THREE.Mesh(new THREE.TorusGeometry(.13,.032,16,40,Math.PI),new THREE.MeshStandardMaterial({color:0xe08080}));lp.rotation.z=Math.PI;mg.add(lp);mg.position.set(0,-.19,0);g.add(mg);g.userData.mouth=mg;
+  const nkM=new THREE.Mesh(new THREE.CylinderGeometry(.22,.27,.45,16),fM);nkM.position.set(0,-1.08,0);g.add(nkM);
+  const bdM=new THREE.Mesh(new THREE.CylinderGeometry(.65,.58,.35,32),new THREE.MeshStandardMaterial({color:0x1a1a3e,roughness:.4}));bdM.position.set(0,-1.45,-.08);g.add(bdM);
+  scene.add(g);proceduralHead=g;camera.position.set(0,0,3.8);camera.lookAt(0,.1,0);
+}
+
+/* MAIN LOOP */
+(function anim(){
+  requestAnimationFrame(anim);const dt=Math.min(clock.getDelta(),.05);const t=clock.elapsedTime;
+  if(vrm){applyPose(vrm,dt);gL.intensity=4+Math.sin(t*1.2)*.5+(isTalking?Math.abs(Math.sin(t*7))*.9:0);vrm.update(dt);}
+  if(proceduralHead){
+    A.breathPh+=dt*.46;A.blinkT+=dt;A.headCX+=(mX-A.headCX)*4*dt;A.headCY+=(mY-A.headCY)*4*dt;
+    const br=Math.sin(A.breathPh*Math.PI*2)*.013;
+    if(A.blinkT>=A.blinkInt&&A.blinkPh===0){A.blinkPh=1;A.blinkT=0;A.blinkInt=2.5+Math.random()*3.5;}
+    if(A.blinkPh===1){A.blinkV=Math.min(1,A.blinkV+dt*14);if(A.blinkV>=1)A.blinkPh=2;}
+    else if(A.blinkPh===2){A.blinkV=Math.max(0,A.blinkV-dt*9);if(A.blinkV<=0)A.blinkPh=0;}
+    proceduralHead.position.y=Math.sin(t*.6)*.028+br*.5;
+    proceduralHead.rotation.y=A.headCX*.42+Math.sin(t*.35)*.05;
+    proceduralHead.rotation.x=A.headCY*.22+Math.sin(t*.5)*.015;
+    if(proceduralHead.userData.eyes)proceduralHead.userData.eyes.forEach(e=>{e.scale.y=1-A.blinkV*.93;});
+    const m=proceduralHead.userData.mouth;if(m){const mv=isTalking?1+Math.abs(Math.sin(t*9))*.9:1;m.scale.y+=(mv-m.scale.y)*.18;}
+    gL.intensity=3+Math.sin(t*1.2)*.3+(isTalking?Math.abs(Math.sin(t*7))*.7:0);
+  }
+  renderer.render(scene,camera);
+})();
+
+/* STATUS */
+function setStatus(s){
+  const dot=document.getElementById('sdot'),st=document.getElementById('sstat');dot.className='vt-dot';
+  if(s==='talk'){dot.classList.add('talk');st.textContent='Speaking...';isTalking=true;isThinking=false;}
+  else if(s==='think'){dot.classList.add('think');st.textContent='Thinking...';isTalking=false;isThinking=true;}
+  else{st.textContent='Ready';isTalking=false;isThinking=false;}
+}
+
+/* VOICE */
+const PREF=['Microsoft Aria Online (Natural)','Microsoft Jenny Online (Natural)','Microsoft Michelle Online (Natural)','Google UK English Female','Samantha','Karen','Moira'];
+const VOWEL_MAP={'a':'aa','e':'ee','i':'ih','o':'oh','u':'ou'};
+function loadVoices(){voices=speechSynthesis.getVoices();}
+loadVoices();speechSynthesis.onvoiceschanged=loadVoices;
+function bestVoice(){if(!voices.length)return null;for(const p of PREF){const v=voices.find(v=>v.name.includes(p));if(v)return v;}return voices.find(v=>/aria|jenny|female|zira/i.test(v.name))||voices[0];}
+
+let elevenLabsAvailable=null; // null=unknown, true/false once checked
+fetch('/api/voice-status').then(r=>r.json()).then(d=>{elevenLabsAvailable=d.hasElevenLabs;}).catch(()=>{elevenLabsAvailable=false;});
+
+let audioCtx=null, analyser=null, audioSrc=null;
+
+function ensureAudioGraph(){
+  if(audioCtx)return;
+  audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+  analyser=audioCtx.createAnalyser();
+  analyser.fftSize=256;
+}
+
+/* ── ElevenLabs playback with amplitude-driven lip sync ── */
+async function speakElevenLabs(text){
+  const clean=text.replace(/[#*`>_~\[\]]/g,'').trim();
+  const resp=await fetch('/api/speak',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:clean})});
+  if(!resp.ok) throw new Error('tts_unavailable');
+  const blob=await resp.blob();
+  const url=URL.createObjectURL(blob);
+
+  ensureAudioGraph();
+  const audio=new Audio(url);
+  audioSrc=audioCtx.createMediaElementSource(audio);
+  audioSrc.connect(analyser);
+  analyser.connect(audioCtx.destination);
+
+  const data=new Uint8Array(analyser.frequencyBinCount);
+  let raf=null;
+
+  function pump(){
+    analyser.getByteFrequencyData(data);
+    // Average of lower-mid frequencies ≈ vowel energy
+    let sum=0; for(let i=2;i<24;i++) sum+=data[i];
+    const amp=Math.min(1,(sum/22)/130);
+    // Cycle through vowel shapes for variety while talking
+    const shapes=['aa','oh','ee','ih','ou'];
+    const shape=shapes[Math.floor(audioCtx.currentTime*6)%shapes.length];
+    A.lipT[shape]=Math.max(A.lipT[shape],amp*0.95);
+    A.lipT.aa=Math.max(A.lipT.aa,amp*0.5);
+    if(Math.random()<0.04) A.nodT=0.7; // occasional nod
+    raf=requestAnimationFrame(pump);
+  }
+
+  audio.onplay=()=>{setStatus('talk');pump();};
+  audio.onended=audio.onerror=()=>{
+    setStatus('idle');
+    if(raf)cancelAnimationFrame(raf);
+    Object.keys(A.lipT).forEach(k=>A.lipT[k]=0);
+    URL.revokeObjectURL(url);
+  };
+  await audio.play();
+}
+
+/* ── Browser TTS fallback (word-timed lip sync) ── */
+function speakBrowser(text){
+  if(!window.speechSynthesis)return;
+  speechSynthesis.cancel();
+  const clean=text.replace(/[#*`>_~\[\]]/g,'').replace(/\n+/g,' ').trim();
+  const utt=new SpeechSynthesisUtterance(clean);
+  const v=bestVoice();if(v)utt.voice=v;
+  utt.rate=0.96;utt.pitch=1.28;utt.volume=1; // brighter, less robotic-sounding
+  utt.onboundary=e=>{
+    if(e.name!=='word')return;
+    A.nodT=0.9;
+    const word=(text.substr(e.charIndex,e.charLength||4)||'').toLowerCase();
+    const dur=Math.max(0.12,(e.charLength||4)*0.07);
+    A.speechClose=clock.elapsedTime+dur;
+    const vowel=word.match(/[aeiou]/);
+    A.speechShape=vowel?(VOWEL_MAP[vowel[0]]||'aa'):'aa';
+    Object.keys(A.lipT).forEach(k=>A.lipT[k]*=.3);
+    A.lipT[A.speechShape]=0.72+Math.random()*.22;
+    if(word.match(/oo|ou|ow/))A.lipT.ou=Math.max(A.lipT.ou,.45);
+    if(word.match(/ee|ie|ea/))A.lipT.ee=Math.max(A.lipT.ee,.4);
+  };
+  utt.onstart=()=>setStatus('talk');
+  utt.onend=utt.onerror=()=>{setStatus('idle');Object.keys(A.lipT).forEach(k=>A.lipT[k]=0);A.speechClose=0;};
+  speechSynthesis.speak(utt);
+}
+
+async function speak(text){
+  if(elevenLabsAvailable===null){
+    // Status not back yet — check once quickly
+    try{const d=await fetch('/api/voice-status').then(r=>r.json());elevenLabsAvailable=d.hasElevenLabs;}
+    catch{elevenLabsAvailable=false;}
+  }
+  if(elevenLabsAvailable){
+    try{ await speakElevenLabs(text); return; }
+    catch(e){ console.warn('[ARIA] ElevenLabs failed, falling back:',e.message); }
+  }
+  speakBrowser(text);
+}
+
+/* MIC */
+const micBtn=document.getElementById('micBtn'),ci=document.getElementById('ci');
+if('webkitSpeechRecognition'in window||'SpeechRecognition'in window){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition,rec=new SR();
+  rec.continuous=false;rec.interimResults=true;
+  rec.onresult=e=>{ci.value=Array.from(e.results).map(r=>r[0].transcript).join('');resize();};
+  rec.onend=()=>{isListening=false;micBtn.classList.remove('on');};
+  micBtn.addEventListener('click',()=>{if(isListening)rec.stop();else{rec.start();isListening=true;micBtn.classList.add('on');toast('Listening...');}});
+  canvas.addEventListener('click',()=>micBtn.click());
+}else micBtn.style.opacity='.35';
+
+function resize(){ci.style.height='auto';ci.style.height=Math.min(ci.scrollHeight,90)+'px';}
+ci.addEventListener('input',resize);
+ci.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();send();}});
+document.getElementById('sendBtn').addEventListener('click',send);
+
+function md(t){return t.replace(/```[\w]*\n?([\s\S]*?)```/g,(_,c)=>`<pre><code>${esc(c.trim())}</code></pre>`).replace(/`([^`]+)`/g,(_,c)=>`<code>${esc(c)}</code>`).replace(/^#{1,3} (.+)$/gm,'<strong>$1</strong>').replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\*(.+?)\*/g,'<em>$1</em>').replace(/^[-*] (.+)$/gm,'<li>$1</li>').replace(/(<li>[\s\S]*?<\/li>)/g,'<ul>$1</ul>').replace(/\n\n/g,'</p><p>').replace(/\n/g,'<br>');}
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+const msgsEl=document.getElementById('msgs');
+function addUser(t){document.getElementById('empty').style.display='none';const d=document.createElement('div');d.className='msg user';d.innerHTML=`<div class="mav">👤</div><div class="bub">${esc(t)}</div>`;msgsEl.appendChild(d);scrollB();}
+function showTyping(){const d=document.createElement('div');d.className='msg ai';d.id='typ';d.innerHTML=`<div class="mav">✦</div><div class="tbub"><div class="td"></div><div class="td"></div><div class="td"></div></div>`;msgsEl.appendChild(d);scrollB();}
+function rmTyping(){const e=document.getElementById('typ');if(e)e.remove();}
+function addAI(t){rmTyping();const d=document.createElement('div');d.className='msg ai';d.innerHTML=`<div class="mav">✦</div><div class="bub"><p>${md(t)}</p></div>`;msgsEl.appendChild(d);scrollB();speak(t);}
+function scrollB(){setTimeout(()=>msgsEl.scrollTo({top:msgsEl.scrollHeight,behavior:'smooth'}),50);}
+
+async function send(){
+  const text=ci.value.trim();if(!text||isLoading)return;
+  ci.value='';resize();isLoading=true;document.getElementById('sendBtn').disabled=true;
+  messages.push({role:'user',content:text});addUser(text);showTyping();setStatus('think');
+  try{
+    const r=await Promise.race([fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages})}),new Promise((_,j)=>setTimeout(()=>j(new Error('Request timed out')),30000))]);
+    if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.error||`Error ${r.status}`);}
+    const data=await r.json();const ans=data.answer||'No response.';
+    messages.push({role:'assistant',content:ans});addAI(ans);
+  }catch(e){
+    rmTyping();setStatus('idle');
+    const d=document.createElement('div');d.className='msg ai';
+    d.innerHTML=`<div class="mav">⚠️</div><div class="bub" style="border-color:rgba(248,113,113,.3);background:rgba(239,68,68,.07)">${esc(e.message)}</div>`;
+    msgsEl.appendChild(d);scrollB();toast(e.message.slice(0,55),'err');
+  }finally{isLoading=false;document.getElementById('sendBtn').disabled=false;ci.focus();}
+}
+
+function toast(msg,type=''){const b=document.getElementById('tbox'),t=document.createElement('div');t.className='toast'+(type?' '+type:'');t.textContent=msg;b.appendChild(t);setTimeout(()=>{t.style.transition='opacity .3s';t.style.opacity='0';setTimeout(()=>t.remove(),300);},2500);}
+ci.focus();
+</script>
+</body>
+</html>

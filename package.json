@@ -1,0 +1,8 @@
+{
+  "name": "aria-desktop",
+  "version": "2.0.0",
+  "description": "ARIA — Riko-style Anime AI Companion",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "express": "^4.21.0", "ws": "^8.18.0" }
+}
